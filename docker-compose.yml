@@ -1,0 +1,83 @@
+services:
+  # ═══════════════════════════════════════
+  # Base de datos PostgreSQL
+  # ═══════════════════════════════════════
+  postgres:
+    image: postgres:16-alpine
+    container_name: negocio_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres123
+      POSTGRES_DB: sistema_negocio
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - negocio_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ═══════════════════════════════════════
+  # Backend - Node.js + Express
+  # ═══════════════════════════════════════
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: negocio_backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres123@postgres:5432/sistema_negocio?schema=public
+      PORT: 3001
+      NODE_ENV: development
+      FRONTEND_URL: http://localhost:5173
+    ports:
+      - "3001:3001"
+    volumes:
+      - ./backend/src:/app/src
+      - ./backend/prisma:/app/prisma
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - negocio_network
+
+  # ═══════════════════════════════════════
+  # Frontend - React + Vite
+  # ═══════════════════════════════════════
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: negocio_frontend
+    restart: unless-stopped
+    environment:
+      VITE_API_URL: http://localhost:3001/api
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend/src:/app/src
+      - ./frontend/public:/app/public
+    depends_on:
+      - backend
+    networks:
+      - negocio_network
+
+# ═══════════════════════════════════════
+# Volúmenes persistentes
+# ═══════════════════════════════════════
+volumes:
+  postgres_data:
+    driver: local
+
+# ═══════════════════════════════════════
+# Red interna
+# ═══════════════════════════════════════
+networks:
+  negocio_network:
+    driver: bridge

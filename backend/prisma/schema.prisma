@@ -1,0 +1,133 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ═══════════════════════════════════════
+// Categorías de productos
+// ═══════════════════════════════════════
+model Category {
+  id          Int       @id @default(autoincrement())
+  name        String    @unique @db.VarChar(100)
+  description String?   @db.VarChar(255)
+  active      Boolean   @default(true)
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  // Relaciones
+  products Product[]
+
+  @@map("categories")
+}
+
+// ═══════════════════════════════════════
+// Productos
+// ═══════════════════════════════════════
+model Product {
+  id            Int       @id @default(autoincrement())
+  sku           String    @unique @db.VarChar(50)
+  name          String    @db.VarChar(200)
+  description   String?   @db.Text
+  categoryId    Int       @map("category_id")
+  purchasePrice Decimal   @map("purchase_price") @db.Decimal(10, 2)
+  salePrice     Decimal   @map("sale_price") @db.Decimal(10, 2)
+  stock         Int       @default(0)
+  minStock      Int       @default(0) @map("min_stock")
+  image         String?   @db.VarChar(500)
+  active        Boolean   @default(true)
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  // Relaciones
+  category       Category        @relation(fields: [categoryId], references: [id])
+  saleDetails    SaleDetail[]
+  stockMovements StockMovement[]
+
+  @@map("products")
+}
+
+// ═══════════════════════════════════════
+// Ventas
+// ═══════════════════════════════════════
+model Sale {
+  id            Int         @id @default(autoincrement())
+  saleNumber    String      @unique @map("sale_number") @db.VarChar(20)
+  date          DateTime    @default(now())
+  subtotal      Decimal     @db.Decimal(10, 2)
+  discount      Decimal     @default(0) @db.Decimal(10, 2)
+  total         Decimal     @db.Decimal(10, 2)
+  paymentMethod PaymentMethod @map("payment_method")
+  status        SaleStatus  @default(COMPLETED)
+  cancelReason  String?     @map("cancel_reason") @db.VarChar(255)
+  createdAt     DateTime    @default(now()) @map("created_at")
+  updatedAt     DateTime    @updatedAt @map("updated_at")
+
+  // Relaciones
+  details SaleDetail[]
+
+  @@map("sales")
+}
+
+// ═══════════════════════════════════════
+// Detalle de Ventas
+// ═══════════════════════════════════════
+model SaleDetail {
+  id          Int     @id @default(autoincrement())
+  saleId      Int     @map("sale_id")
+  productId   Int     @map("product_id")
+  quantity    Int
+  unitPrice   Decimal @map("unit_price") @db.Decimal(10, 2)
+  subtotal    Decimal @db.Decimal(10, 2)
+
+  // Relaciones
+  sale    Sale    @relation(fields: [saleId], references: [id])
+  product Product @relation(fields: [productId], references: [id])
+
+  @@map("sale_details")
+}
+
+// ═══════════════════════════════════════
+// Movimientos de Stock
+// ═══════════════════════════════════════
+model StockMovement {
+  id            Int           @id @default(autoincrement())
+  productId     Int           @map("product_id")
+  type          MovementType
+  quantity      Int
+  previousStock Int           @map("previous_stock")
+  newStock      Int           @map("new_stock")
+  reason        String?       @db.VarChar(255)
+  createdAt     DateTime      @default(now()) @map("created_at")
+
+  // Relaciones
+  product Product @relation(fields: [productId], references: [id])
+
+  @@map("stock_movements")
+}
+
+// ═══════════════════════════════════════
+// Enums
+// ═══════════════════════════════════════
+enum PaymentMethod {
+  CASH
+  CARD
+  TRANSFER
+}
+
+enum SaleStatus {
+  COMPLETED
+  CANCELLED
+}
+
+enum MovementType {
+  ENTRY      // Entrada de mercadería
+  EXIT       // Salida por venta
+  ADJUSTMENT // Ajuste manual
+}
